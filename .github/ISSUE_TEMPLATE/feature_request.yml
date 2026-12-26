@@ -1,0 +1,32 @@
+name: Feature request
+description: Suggest an improvement that fits FPS Booster's safety rules.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is hard or missing today? Who does it affect?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: What should FPS Booster do? What should it refuse to do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety rules
+      options:
+        - label: This idea does not need closing processes, registry changes, Real-time priority, anti-cheat bypass, telemetry or network access.
+          required: true
+        - label: I understand that FPS Booster never claims FPS gains it cannot measure.
+          required: true

@@ -1,0 +1,78 @@
+name: Bug report
+description: Report something that does not work as documented.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Do not report security problems here** — use [private vulnerability reporting](https://github.com/sinE800/fps-booster/security/advisories/new).
+        Do not paste personal information. Remove game or account names you do not want to share.
+  - type: input
+    id: version
+    attributes:
+      label: FPS Booster version
+      description: Shown in the header, for example 0.1.0.
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version and build
+      placeholder: Windows 11 24H2, build 26100
+    validations:
+      required: true
+  - type: dropdown
+    id: language
+    attributes:
+      label: Interface language
+      options: [English, Français, Español, Deutsch, Português]
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Area
+      options:
+        - Manual boost
+        - Auto-boost (sentinel)
+        - Recovery after a forced shutdown
+        - Preferences or settings.txt
+        - Interface or keyboard shortcuts
+        - Not boost-related
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Paste the relevant operation log lines if possible.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+  - type: textarea
+    id: report
+    attributes:
+      label: Copied boost report (optional)
+      description: Click "Copy report" and paste it here. Remove anything you do not want to share.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I did not include personal information, and I am not reporting a security vulnerability in this issue.
+          required: true

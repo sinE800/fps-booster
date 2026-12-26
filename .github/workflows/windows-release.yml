@@ -1,0 +1,153 @@
+name: Windows Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build Windows x64 executable
+    # Manual runs are only allowed from main; tag pushes always match "v*".
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # pinned commit
+        with:
+          toolchain: "1.95.0"
+          targets: x86_64-pc-windows-msvc
+          components: rustfmt, clippy
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Lint (clippy, warnings are errors)
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Run unit tests
+        run: cargo test --locked
+
+      - name: Resolve release version and notes
+        id: release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $content = Get-Content -Raw -Path Cargo.toml
+          $match = [regex]::Match($content, '(?m)^version\s*=\s*"([^"]+)"')
+          if (-not $match.Success) { throw "No package version found in Cargo.toml" }
+          $version = $match.Groups[1].Value
+          $tag = "v$version"
+          if ($env:GITHUB_REF_TYPE -eq "tag") {
+            if ($env:GITHUB_REF_NAME -ne $tag) {
+              throw "Tag $env:GITHUB_REF_NAME does not match Cargo.toml version $version"
+            }
+          } else {
+            if ($env:GITHUB_REF -ne "refs/heads/main") {
+              throw "Manual release dispatch is only allowed from main (got $env:GITHUB_REF)."
+            }
+          }
+          $headers = @{
+            Authorization = "Bearer $env:GH_TOKEN"
+            Accept = "application/vnd.github+json"
+            "X-GitHub-Api-Version" = "2022-11-28"
+          }
+          $uri = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/$tag"
+          $response = Invoke-WebRequest -Uri $uri -Headers $headers -SkipHttpErrorCheck
+          Write-Host "Release check for ${tag}: HTTP $($response.StatusCode)"
+          if ($response.StatusCode -eq 200) {
+            throw "Release $tag already exists. Raise the version in Cargo.toml before releasing."
+          }
+          if ($response.StatusCode -ne 404) {
+            throw "Cannot check whether release $tag exists (HTTP $($response.StatusCode))."
+          }
+
+          # Release notes come from the CHANGELOG section of this version.
+          $changelog = Get-Content -Raw -Path CHANGELOG.md
+          $pattern = "(?ms)^## \[$([regex]::Escape($version))\][^\r\n]*\r?\n(.*?)(?=^## \[|\z)"
+          $section = [regex]::Match($changelog, $pattern)
+          if (-not $section.Success) { throw "CHANGELOG.md has no section for version $version" }
+          $notes = $section.Groups[1].Value.Trim()
+          if (-not $notes) { throw "CHANGELOG.md section for version $version is empty" }
+
+          $body = @(
+            "Windows 10/11 (x64) executable, built natively with MSVC from commit $env:GITHUB_SHA.",
+            "",
+            "### Changes in $tag",
+            $notes,
+            "",
+            "### Download",
+            "- fps-booster-windows-x64.exe: portable app.",
+            "- SHA256SUMS.txt: SHA-256 checksum.",
+            "",
+            "### Verify",
+            "    Get-FileHash .\fps-booster-windows-x64.exe -Algorithm SHA256",
+            "    gh attestation verify .\fps-booster-windows-x64.exe --repo $env:GITHUB_REPOSITORY",
+            "",
+            "### Launch",
+            "1. Download fps-booster-windows-x64.exe.",
+            "2. Double-click the file and accept the UAC prompt.",
+            "3. Select the game process, check the options and click BOOST.",
+            "   For sentinel mode, check Auto-boost (sentinel).",
+            "",
+            "Changelog: https://github.com/$env:GITHUB_REPOSITORY/blob/$tag/CHANGELOG.md",
+            "",
+            "The binary is not code-signed: Windows SmartScreen may show a warning."
+          ) -join "`n"
+          Set-Content -Path (Join-Path $env:RUNNER_TEMP "release-body.md") -Value $body -Encoding utf8
+
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+
+      - name: Build release executable
+        run: cargo build --locked --release --target x86_64-pc-windows-msvc
+
+      - name: Stage executable and checksum
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item "target/x86_64-pc-windows-msvc/release/fps-booster.exe" "dist/fps-booster-windows-x64.exe"
+          $hash = (Get-FileHash "dist/fps-booster-windows-x64.exe" -Algorithm SHA256).Hash.ToLower()
+          "$hash  fps-booster-windows-x64.exe" | Set-Content -Path "dist/SHA256SUMS.txt" -Encoding ascii
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
+        with:
+          subject-path: |
+            dist/fps-booster-windows-x64.exe
+            dist/SHA256SUMS.txt
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fps-booster-windows-x64
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          tag_name: ${{ steps.release.outputs.tag }}
+          name: FPS Booster v${{ steps.release.outputs.version }}
+          body_path: ${{ runner.temp }}/release-body.md
+          files: dist/*
+          draft: false
+          prerelease: false
+          make_latest: true

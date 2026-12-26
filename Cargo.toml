@@ -1,0 +1,46 @@
+[package]
+name = "fps-booster"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+description = "Game performance optimizer for Windows 10/11 with a 5-language interface"
+license = "MIT"
+repository = "https://github.com/sinE800/fps-booster"
+publish = false
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "warn"
+
+[dependencies]
+# Interface graphique native. Seul le moteur de rendu OpenGL (glow) est activé ;
+# accesskit expose la fenêtre principale à UI Automation (lecteurs d'écran Windows).
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "default_fonts", "accesskit"] }
+
+# API Windows. Seules les fonctionnalités Win32 utilisées par le projet sont activées.
+windows = { version = "0.101.0", features = [
+    "Win32_Foundation",                    # HANDLE, CloseHandle, codes d'erreur
+    "Win32_Security",                      # SECURITY_ATTRIBUTES, requis par CreateMutexW
+    "Win32_System_Threading",              # OpenProcess, SetPriorityClass, CreateMutexW
+    "Win32_System_Diagnostics_ToolHelp",   # Snapshot des processus
+    "Win32_System_ProcessStatus",          # EmptyWorkingSet, GetProcessMemoryInfo
+    "Win32_System_Power",                  # PowerEnumerate, PowerGetActiveScheme, PowerSetActiveScheme
+    "Win32_System_Registry",               # HKEY, requis par les fonctions PowrProf
+    "Win32_System_SystemInformation",      # GlobalMemoryStatusEx, GetLocalTime
+    "Win32_System_Com",                    # CoTaskMemFree (chemin LOCALAPPDATA)
+    "Win32_UI_Shell",                      # SHGetKnownFolderPath, FOLDERID_LocalAppData
+    "Win32_UI_WindowsAndMessaging",        # MessageBoxW (erreurs de démarrage)
+    "Win32_Globalization",                 # GetUserDefaultUILanguage (langue de l'interface)
+] }
+
+[build-dependencies]
+# Intègre le manifeste (UAC + DPI) dans l'exécutable Windows.
+embed-resource = "3.0.12"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

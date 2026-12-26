@@ -1,0 +1,40 @@
+name: Protected game report
+description: Tell us about a game or anti-cheat that FPS Booster should recognize.
+title: "[Protected game] "
+labels: ["anti-cheat"]
+body:
+  - type: input
+    id: game
+    attributes:
+      label: Game name
+    validations:
+      required: true
+  - type: input
+    id: exe
+    attributes:
+      label: Game executable
+      placeholder: example.exe
+    validations:
+      required: true
+  - type: input
+    id: anticheat
+    attributes:
+      label: Anti-cheat or protection
+      placeholder: Easy Anti-Cheat, Vanguard, other, none
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: What FPS Booster reported
+      description: Paste the log line (access denied, already high priority, etc.).
+      render: text
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmation
+      options:
+        - label: I suggest this from public information and my own experience; I did not try to bypass the protection.
+          required: true
